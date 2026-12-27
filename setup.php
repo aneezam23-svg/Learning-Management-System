@@ -1,7 +1,7 @@
 <?php
 /**
  * One-click Database & Demo Data Setup Script
- * Run in browser (http://localhost/lms/setup.php) after starting MySQL in XAMPP.
+ * Works on both local XAMPP (lms_db) and Railway MySQL (MYSQLDATABASE).
  */
 
 require_once __DIR__ . '/config/db.php';
@@ -10,27 +10,43 @@ $messages = [];
 $hasError = false;
 
 try {
-    // Connect without database name first so we can create lms_db
-    $pdo = new PDO(
-        sprintf('mysql:host=%s;charset=%s', DB_HOST, DB_CHARSET),
-        DB_USER,
-        DB_PASS,
-        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-    );
+    $isCloud = (bool) getenv('MYSQLHOST');
+
+    if ($isCloud) {
+        // On Railway, the target database (e.g. `railway`) already exists
+        $pdo = new PDO(
+            sprintf('mysql:host=%s;port=%s;dbname=%s;charset=%s', DB_HOST, DB_PORT, DB_NAME, DB_CHARSET),
+            DB_USER,
+            DB_PASS,
+            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+        );
+    } else {
+        // Locally on XAMPP, connect without dbname first so we can create lms_db
+        $pdo = new PDO(
+            sprintf('mysql:host=%s;port=%s;charset=%s', DB_HOST, DB_PORT, DB_CHARSET),
+            DB_USER,
+            DB_PASS,
+            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+        );
+    }
 
     $sql = file_get_contents(__DIR__ . '/database.sql');
     if ($sql === false) {
         throw new RuntimeException('Could not read database.sql');
     }
 
+    if ($isCloud) {
+        // Strip CREATE DATABASE / USE lms_db lines when running on managed cloud MySQL
+        $sql = preg_replace('/CREATE\s+DATABASE\s+IF\s+NOT\s+EXISTS\s+`?lms_db`?[^;]*;/i', '', $sql);
+        $sql = preg_replace('/USE\s+`?lms_db`?\s*;/i', '', $sql);
+    }
+
     $pdo->exec($sql);
-    $messages[] = 'Database schema (`lms_db` and all 9 tables) created or verified.';
+    $messages[] = 'Database schema (`' . DB_NAME . '` and all 9 tables) created or verified.';
 
     // Seed demo accounts & sample data only if users table is empty
-    $userCount = (int) $pdo->query('SELECT COUNT(*) FROM lms_db.users')->fetchColumn();
+    $userCount = (int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
     if ($userCount === 0) {
-        $pdo->exec('USE lms_db');
-
         $teacherHash = password_hash('teacher123', PASSWORD_DEFAULT);
         $studentHash = password_hash('student123', PASSWORD_DEFAULT);
 

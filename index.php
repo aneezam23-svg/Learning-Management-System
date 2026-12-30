@@ -12,6 +12,7 @@ if (isLoggedIn()) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sign In — Learning Management System (LMS)</title>
     <link rel="stylesheet" href="assets/css/style.css">
+    <meta name="google-site-verification" content="dRGsueU32ar2Adg3AcCt8jq_9E2yRIap3mZKQySYq3Y" />
 </head>
 <body class="auth-body">
     <div class="auth-container">
